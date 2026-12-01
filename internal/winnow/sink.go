@@ -81,7 +81,7 @@ func newOutbox(cfg *Config, log *slog.Logger, failures *prometheus.CounterVec) *
 // delivery line for that Sink.
 func (o *outbox) deliver(e *Event, route *Route) {
 	attrs := e.logAttrs()
-	messageFor := render(e, o.icons, o.users, o.teams)
+	messageFor := render(e, route, o.icons, o.users, o.teams)
 	// Under the read lock, the drain cannot start between the check and the
 	// enqueue, so a worker that stopped never misses a message.
 	o.mu.RLock()

@@ -78,7 +78,9 @@ type Route struct {
 	Drop  bool     `yaml:"drop"`
 	// Backfill makes the Route send a Backfill to its Sinks. A Route
 	// without it drops a Backfill.
-	Backfill bool `yaml:"backfill"`
+	Backfill     bool   `yaml:"backfill"`
+	CutAtDetails bool   `yaml:"cut_at_details"`
+	ReleaseLabel string `yaml:"release_label"`
 }
 
 // Digest is one entry in the digest list.
