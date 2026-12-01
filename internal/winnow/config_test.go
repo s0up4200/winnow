@@ -324,6 +324,10 @@ func TestSampleConfiguration(t *testing.T) {
 	forgejo := func(name, action string) Event {
 		return Event{Source: "forgejo", Forge: "forgejo", Name: name, Action: action, Repo: "soup/git-tui", Owner: "soup"}
 	}
+	prerelease := func(e Event, on bool) Event {
+		e.Prerelease = new(on)
+		return e
+	}
 	tests := []struct {
 		ev   Event
 		want string
@@ -344,6 +348,9 @@ func TestSampleConfiguration(t *testing.T) {
 		{qui("pull_request", "ready_for_review"), "qui"},
 		{qui("release", "created"), "noise"},
 		{qui("release", "published"), "qui-releases"},
+		{prerelease(qui("release", "published"), false), "qui-releases"},
+		{prerelease(qui("release", "published"), true), "prereleases"},
+		{prerelease(forgejo("release", "published"), true), "prereleases"},
 		{qui("secret_scanning_alert", "unassigned"), "security"},
 		{qui("repository_vulnerability_alert", "create"), "noise"},
 		{forgejo("workflow_run_success", ""), "noise"},

@@ -24,6 +24,7 @@ type Matcher struct {
 	Ref         Patterns `yaml:"ref"`
 	Merged      *bool    `yaml:"merged"`
 	Draft       *bool    `yaml:"draft"`
+	Prerelease  *bool    `yaml:"prerelease"`
 	ReviewState Patterns `yaml:"review_state"`
 	IsPull      *bool    `yaml:"is_pull"`
 	Private     *bool    `yaml:"private"`
@@ -43,6 +44,7 @@ func (m *Matcher) matches(e *Event) bool {
 		m.Ref.match(e.Ref) &&
 		eq(m.Merged, e.Merged) &&
 		eq(m.Draft, e.Draft) &&
+		eq(m.Prerelease, e.Prerelease) &&
 		m.ReviewState.match(e.ReviewState) &&
 		eq(m.IsPull, e.IsPull) &&
 		eq(m.Private, e.Private) &&

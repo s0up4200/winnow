@@ -25,6 +25,7 @@ type Event struct {
 	Ref         *string // push
 	Merged      *bool   // pull_request
 	Draft       *bool   // pull_request
+	Prerelease  *bool
 	ReviewState *string // pull_request_review
 	IsPull      *bool   // issue_comment: true on a pull request
 	Private     *bool   // the repository is private; only when the Event has a repository
@@ -194,8 +195,9 @@ type ghPayload struct {
 	Discussion ghTopic `json:"discussion"`
 	Release    struct {
 		ghText
-		Name    string `json:"name"`
-		TagName string `json:"tag_name"`
+		Name       string `json:"name"`
+		TagName    string `json:"tag_name"`
+		Prerelease *bool  `json:"prerelease"`
 	} `json:"release"`
 	Forkee struct {
 		HTMLURL  string `json:"html_url"`
@@ -311,6 +313,7 @@ func parseEvent(source string, bots []string, h http.Header, body []byte) (*Even
 		Ref:          p.Ref,
 		Merged:       p.PullRequest.Merged,
 		Draft:        p.PullRequest.Draft,
+		Prerelease:   p.Release.Prerelease,
 		ReviewState:  p.Review.State,
 		Private:      p.Repository.Private,
 		Delivery:     delivery,
@@ -416,6 +419,9 @@ func parseEvent(source string, bots []string, h http.Header, body []byte) (*Even
 	}
 	if e.Name != "pull_request" {
 		e.Merged, e.Draft = nil, nil
+	}
+	if e.Name != "release" {
+		e.Prerelease = nil
 	}
 	if e.Name != "pull_request_review" {
 		e.ReviewState = nil

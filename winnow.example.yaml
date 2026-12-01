@@ -106,6 +106,12 @@ routes:
           - review_request_removed
       # One release sends several Events. Only published goes to Discord.
       - { event: release, not: { action: published } }
+  # A pre-release, for example a nightly build, stays out of the releases
+  # channel. To send pre-releases to their own channel, replace drop: true
+  # with a to: list.
+  - name: prereleases
+    drop: true
+    match: { event: release, prerelease: true }
   # A missed release that the Sweep finds still goes to Discord. Each other
   # Backfill goes only to the Digests.
   - name: qui-releases

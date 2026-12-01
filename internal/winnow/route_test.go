@@ -152,13 +152,7 @@ func TestPrivateRuleField(t *testing.T) {
 	// an org-level Event. It has no repository.
 	org := func(b []byte) *http.Request { return signedDelivery("github-autobrr", "organization", b) }
 	ping := fixture(t, "github/ping")
-	tests := []struct {
-		name  string
-		match string
-		send  func([]byte) *http.Request
-		body  []byte
-		want  int
-	}{
+	runBoolRuleCases(t, "private", []boolRuleCase{
 		{"public github matches private false", "false", github, star, http.StatusAccepted},
 		{"private github fails private false", "false", github, private(star), http.StatusNoContent},
 		{"private github matches private true", "true", github, private(star), http.StatusAccepted},
@@ -169,7 +163,42 @@ func TestPrivateRuleField(t *testing.T) {
 		{"public forgejo fails private true", "true", forgejo, issue, http.StatusNoContent},
 		{"no repository fails private false", "false", org, ping, http.StatusNoContent},
 		{"no repository fails private true", "true", org, ping, http.StatusNoContent},
+	})
+}
+
+func TestPrereleaseRuleField(t *testing.T) {
+	prerelease := func(b []byte) []byte {
+		return bytes.Replace(b, []byte(`"prerelease": false`), []byte(`"prerelease": true`), 1)
 	}
+	ghRelease := fixture(t, "github/release_published")
+	fjRelease := fixture(t, "forgejo/release-published")
+	github := func(b []byte) *http.Request { return signedDelivery("github-autobrr", "release", b) }
+	forgejo := func(b []byte) *http.Request { return forgejoDelivery("forgejo", "release", "release", b) }
+	releaseAsCreate := func(b []byte) *http.Request { return signedDelivery("github-autobrr", "create", b) }
+	runBoolRuleCases(t, "prerelease", []boolRuleCase{
+		{"github pre-release matches prerelease true", "true", github, prerelease(ghRelease), http.StatusAccepted},
+		{"github pre-release fails prerelease false", "false", github, prerelease(ghRelease), http.StatusNoContent},
+		{"github stable release matches prerelease false", "false", github, ghRelease, http.StatusAccepted},
+		{"github stable release fails prerelease true", "true", github, ghRelease, http.StatusNoContent},
+		{"forgejo pre-release matches prerelease true", "true", forgejo, prerelease(fjRelease), http.StatusAccepted},
+		{"forgejo pre-release fails prerelease false", "false", forgejo, prerelease(fjRelease), http.StatusNoContent},
+		{"forgejo stable release matches prerelease false", "false", forgejo, fjRelease, http.StatusAccepted},
+		{"forgejo stable release fails prerelease true", "true", forgejo, fjRelease, http.StatusNoContent},
+		{"non-release event fails prerelease true", "true", releaseAsCreate, prerelease(ghRelease), http.StatusNoContent},
+		{"non-release event fails prerelease false", "false", releaseAsCreate, ghRelease, http.StatusNoContent},
+	})
+}
+
+type boolRuleCase struct {
+	name  string
+	match string
+	send  func([]byte) *http.Request
+	body  []byte
+	want  int
+}
+
+func runBoolRuleCases(t *testing.T, field string, tests []boolRuleCase) {
+	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t, `
@@ -179,7 +208,7 @@ sources:
 sinks:
   all: { discord: https://discord.example.invalid/api/webhooks/1/token }
 routes:
-  - match: { private: `+tt.match+` }
+  - match: { `+field+`: `+tt.match+` }
     to: [all]
 `)
 			if got := h.do(tt.send(tt.body)).Code; got != tt.want {
