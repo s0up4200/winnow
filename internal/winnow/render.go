@@ -112,8 +112,12 @@ func draft(e *Event, icons map[string]string) (c card, ping bool) {
 // render prepares the shared card and the Pings of e, and returns a function
 // that makes one message for each Sink's Ping kinds. A Fallback message never
 // pings.
-func render(e *Event, icons, users map[string]string, teams map[string][]string) func(pingKinds) message {
-	c, ping := draft(e, icons)
+func render(e *Event, icons, users map[string]string, teams map[string][]string, cutAtDetails bool) func(pingKinds) message {
+	shown := e
+	if cutAtDetails {
+		shown = beforeDetails(e)
+	}
+	c, ping := draft(shown, icons)
 	pings := pingsOf(e, users, teams)
 	return func(kinds pingKinds) message {
 		msg := message{Username: "GitHub", AvatarURL: githubIcon}
@@ -127,6 +131,18 @@ func render(e *Event, icons, users map[string]string, teams map[string][]string)
 		msg.Components = layout(c, text)
 		return msg
 	}
+}
+
+var detailsTag = regexp.MustCompile(`(?im)^ {0,3}<details\b`)
+
+func beforeDetails(e *Event) *Event {
+	at := detailsTag.FindStringIndex(e.Body[:min(len(e.Body), maxExcerptBody)])
+	if at == nil {
+		return e
+	}
+	cut := *e
+	cut.Body = e.Body[:at[0]]
+	return &cut
 }
 
 // card is the content of one Event message, before the layout.
