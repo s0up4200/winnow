@@ -637,7 +637,7 @@ func TestRendererSharesWork(t *testing.T) {
 	comments := pingKinds{"comments": true}
 	allocs := func(kinds ...pingKinds) float64 {
 		return testing.AllocsPerRun(1, func() {
-			messageFor := render(e, nil, users, nil, false)
+			messageFor := render(e, &Route{}, nil, users, nil)
 			for _, k := range kinds {
 				messageFor(k)
 			}
@@ -650,7 +650,7 @@ func TestRendererSharesWork(t *testing.T) {
 		}
 	})
 	t.Run("independent messages", func(t *testing.T) {
-		messageFor := render(e, nil, users, nil, false)
+		messageFor := render(e, &Route{}, nil, users, nil)
 		first := messageFor(comments)
 		quiet := messageFor(nil)
 		second := messageFor(comments)
@@ -712,5 +712,29 @@ func TestRendererKeepsReleaseWithoutDetails(t *testing.T) {
 	want := description(t, catchAllConfig, releaseWithBody(t, body))
 	if got := description(t, cutAtDetailsConfig, releaseWithBody(t, body)); got != want {
 		t.Errorf("description with cut_at_details = %q, want %q", got, want)
+	}
+}
+
+func TestRendererReleaseLabel(t *testing.T) {
+	labelled := catchAllConfig + "    release_label: Nightly\n"
+	for _, tt := range []struct {
+		name, config, event, fixture, want string
+	}{
+		{"release with the label", labelled, "release", "github/release_published", "### [[Codertocat/Hello-World] Nightly published: 0.0.1]("},
+		{"release without the label", catchAllConfig, "release", "github/release_published", "### [[Codertocat/Hello-World] Release published: 0.0.1]("},
+		{"issue on the labelled route", labelled, "issues", "github/issues_opened", "### [[Codertocat/Hello-World] Issue opened: #1 "},
+	} {
+		h := newHarness(t, tt.config)
+		h.do(signedDelivery("github-autobrr", tt.event, fixture(t, tt.fixture)))
+		box := decodeMessage(t, h.waitDiscord().Body).Components[0]
+		heading := box.Components[0].Components[1].Content
+		if !strings.HasPrefix(heading, tt.want) {
+			t.Errorf("%s: heading = %q, want the prefix %q", tt.name, heading, tt.want)
+		}
+		if tt.event == "release" {
+			if got := box.Components[len(box.Components)-1].Components[0].Label; got != "Release" {
+				t.Errorf("%s: button = %q, want Release", tt.name, got)
+			}
+		}
 	}
 }

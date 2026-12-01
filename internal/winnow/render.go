@@ -1,6 +1,7 @@
 package winnow
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -61,7 +62,7 @@ const maxExcerptBody = 256 << 10
 // the Renderer by the Event name. An Event name with no Renderer, or a
 // Renderer that returns the zero card, gets the Fallback message, and ping
 // is false. A release shows the Icon in icons.
-func draft(e *Event, icons map[string]string) (c card, ping bool) {
+func draft(e *Event, icons map[string]string, releaseLabel string) (c card, ping bool) {
 	switch e.Name {
 	case "issues":
 		c = renderIssue(e)
@@ -80,7 +81,7 @@ func draft(e *Event, icons map[string]string) (c card, ping bool) {
 	case "push":
 		c = renderPush(e)
 	case "release":
-		c = titled(e, "Release "+words(e.Action))
+		c = titled(e, cmp.Or(releaseLabel, "Release")+" "+words(e.Action))
 		c.thumb = releaseThumb(e, icons)
 	case "fork":
 		c = titled(e, "Fork created")
@@ -112,12 +113,12 @@ func draft(e *Event, icons map[string]string) (c card, ping bool) {
 // render prepares the shared card and the Pings of e, and returns a function
 // that makes one message for each Sink's Ping kinds. A Fallback message never
 // pings.
-func render(e *Event, icons, users map[string]string, teams map[string][]string, cutAtDetails bool) func(pingKinds) message {
+func render(e *Event, route *Route, icons, users map[string]string, teams map[string][]string) func(pingKinds) message {
 	shown := e
-	if cutAtDetails {
+	if route.CutAtDetails {
 		shown = beforeDetails(e)
 	}
-	c, ping := draft(shown, icons)
+	c, ping := draft(shown, icons, route.ReleaseLabel)
 	pings := pingsOf(e, users, teams)
 	return func(kinds pingKinds) message {
 		msg := message{Username: "GitHub", AvatarURL: githubIcon}

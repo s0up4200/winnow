@@ -139,7 +139,7 @@ routes:
     match: { repo: autobrr/qui }
 ```
 
-Each Route must have `match:` and exactly one of `to:` (a list of Sinks) and `drop: true`. The optional `name:` is the name of the Route in the log lines. A Route with no name gets its position, for example `#3`. The optional `backfill: true` makes the Route send a Backfill to its Sinks. See [Sweeps](#sweeps). The optional `cut_at_details: true` ends the card body before the first `<details>` block, for example to leave the folded change list of a nightly release out of the card. The card keeps its link to the full text.
+Each Route must have `match:` and exactly one of `to:` (a list of Sinks) and `drop: true`. The optional `name:` is the name of the Route in the log lines. A Route with no name gets its position, for example `#3`. The optional `backfill: true` makes the Route send a Backfill to its Sinks. See [Sweeps](#sweeps). The optional `cut_at_details: true` ends the card body before the first `<details>` block, for example to leave the folded change list of a nightly release out of the card. The card keeps its link to the full text. The optional `release_label:` replaces the word Release in the heading of a release card, for example `release_label: Nightly` gives "Nightly published". The button keeps the name Release.
 
 A matcher has these fields:
 
