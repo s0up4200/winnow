@@ -696,7 +696,7 @@ func nightlyChanges() string {
 
 func TestRendererCutsReleaseAtDetails(t *testing.T) {
 	top := "## Breaking changes\n\n- The API drops the v1 endpoints.\n\n## Highlights\n\n- Add a dark theme."
-	body := top + "\n\n<details>\n<summary>All changes</summary>\n\n" + nightlyChanges() + "\n</details>\n\n" +
+	body := top + "\n\n<details open>\n<summary>All changes</summary>\n\n" + nightlyChanges() + "\n</details>\n\n" +
 		"**Full Changelog**: https://example.invalid/compare/v1.0.0...v1.1.0-nightly.20261201\n"
 	if got := description(t, cutAtDetailsConfig, releaseWithBody(t, body)); got != top {
 		t.Errorf("description = %q, want %q", got, top)
@@ -708,7 +708,7 @@ func TestRendererCutsReleaseAtDetails(t *testing.T) {
 }
 
 func TestRendererKeepsReleaseWithoutDetails(t *testing.T) {
-	body := nightlyChanges() + "\n**Full Changelog**: https://example.invalid/compare/v1.0.0...v1.1.0\n"
+	body := "<details-panel>Highlights</details-panel>\n\n" + nightlyChanges() + "\n**Full Changelog**: https://example.invalid/compare/v1.0.0...v1.1.0\n"
 	want := description(t, catchAllConfig, releaseWithBody(t, body))
 	if got := description(t, cutAtDetailsConfig, releaseWithBody(t, body)); got != want {
 		t.Errorf("description with cut_at_details = %q, want %q", got, want)

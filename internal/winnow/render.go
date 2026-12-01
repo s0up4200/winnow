@@ -133,7 +133,7 @@ func render(e *Event, icons, users map[string]string, teams map[string][]string,
 	}
 }
 
-var detailsTag = regexp.MustCompile(`(?im)^ {0,3}<details\b`)
+var detailsTag = regexp.MustCompile(`(?im)^ {0,3}<details[\s/>]`)
 
 func beforeDetails(e *Event) *Event {
 	at := detailsTag.FindStringIndex(e.Body[:min(len(e.Body), maxExcerptBody)])
