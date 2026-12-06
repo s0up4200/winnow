@@ -355,8 +355,8 @@ func TestSweepDetailFailureKeepsDelivery(t *testing.T) {
 	// The next tick tries again.
 	h.step(day(10, 1, 12, 16))
 	got := h.drain()
-	if titles := alertTitles(t, got); !slices.Equal(titles, []string{"Sweep of github-autobrr failed", "Sweep of github-autobrr works again"}) {
-		t.Errorf("alerts = %q", titles)
+	if titles := alertTitles(t, got); len(titles) != 0 {
+		t.Errorf("alerts = %q, want none", titles)
 	}
 	if !slices.ContainsFunc(got, func(r discordRequest) bool { return r.Sink == "releases" }) {
 		t.Error("the release was not posted")
@@ -487,13 +487,46 @@ func TestSweepAlertsOnFailureAndRecovery(t *testing.T) {
 	}
 }
 
+func TestSweepAlertsAfterAnHourOfServerErrors(t *testing.T) {
+	t.Run("short outage", func(t *testing.T) {
+		h := newHarness(t, sweepConfig)
+		h.gh.status = http.StatusBadGateway
+		h.step(day(10, 1, 12, 0))
+		h.step(day(10, 1, 12, 59))
+		h.gh.status = 0
+		h.step(day(10, 1, 13, 0))
+		if titles := alertTitles(t, h.drain()); len(titles) != 0 {
+			t.Errorf("alerts = %q, want none", titles)
+		}
+	})
+	t.Run("long outage", func(t *testing.T) {
+		h := newHarness(t, sweepConfig)
+		h.gh.status = http.StatusBadGateway
+		h.step(day(10, 1, 12, 0))
+		h.step(day(10, 1, 12, 59))
+		h.step(day(10, 1, 13, 0))
+		h.step(day(10, 1, 13, 1))
+		h.gh.status = 0
+		h.step(day(10, 1, 13, 2))
+		h.step(day(10, 1, 13, 20))
+		h.gh.status = http.StatusBadGateway
+		h.step(day(10, 1, 13, 40))
+		h.gh.status = 0
+		h.step(day(10, 1, 13, 41))
+		want := []string{"Sweep of github-autobrr failed", "Sweep of github-autobrr works again"}
+		if titles := alertTitles(t, h.drain()); !slices.Equal(titles, want) {
+			t.Errorf("alerts = %q, want %q", titles, want)
+		}
+	})
+}
+
 func TestSweepStopSendsNoAlert(t *testing.T) {
 	for _, failed := range []bool{false, true} {
 		t.Run("failed before="+strconv.FormatBool(failed), func(t *testing.T) {
 			h := newHarness(t, sweepConfig)
 			var want []string
 			if failed {
-				h.gh.status = http.StatusServiceUnavailable
+				h.gh.status = http.StatusUnauthorized
 				h.step(day(10, 1, 11, 0))
 				h.gh.status = 0
 				want = []string{"Sweep of github-autobrr failed", "Sweep of github-autobrr works again"}

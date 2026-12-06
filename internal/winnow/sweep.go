@@ -21,18 +21,21 @@ const (
 	sweepLookback = 3 * 24 * time.Hour
 	sweptKeep     = 4 * 24 * time.Hour
 	githubTimeout = 30 * time.Second
+	alertAfter    = time.Hour
 )
 
 // sweeper holds the GitHub client and the state in memory of the Sweep of
 // one Source. Only the scheduler goroutine uses it.
 type sweeper struct {
-	source string
-	cfg    *Sweep
-	client *http.Client
-	last   time.Time // the time of the last Sweep that worked
-	tried  time.Time // the time of the last Sweep
-	tryErr error     // the error of the Sweep at tried
-	err    error     // the error of the last Sweep that winnow did not stop; not nil while the Sweep fails
+	source       string
+	cfg          *Sweep
+	client       *http.Client
+	last         time.Time // the time of the last Sweep that worked
+	tried        time.Time // the time of the last Sweep
+	tryErr       error     // the error of the Sweep at tried
+	err          error     // the error of the last Sweep that winnow did not stop; not nil while the Sweep fails
+	failingSince time.Time
+	alerted      bool
 }
 
 // delivery is one attempt in the delivery list of a GitHub hook, or the
@@ -146,9 +149,6 @@ func (s *Server) sweepDue(ctx context.Context, now time.Time, all bool) error {
 	return errors.Join(errs...)
 }
 
-// sweep runs the Sweep of w, logs a failure, and sends an alert when the
-// Sweep starts to fail and when it works again. It sets w.err, but not when
-// winnow stops during the Sweep.
 func (s *Server) sweep(ctx context.Context, w *sweeper, now time.Time) error {
 	n, err := s.sweepOnce(ctx, w, now)
 	// A Sweep can handle deliveries before it fails or stops. No later Sweep
@@ -161,27 +161,37 @@ func (s *Server) sweep(ctx context.Context, w *sweeper, now time.Time) error {
 		// winnow stops. A stop is not a failure, so w.err stays as it was.
 		return err
 	case err != nil:
-		// A 401 or a 404 can mean a token, webhook, or access problem.
+		operator := needsOperator(err)
 		log := s.log.Warn
-		if se, ok := errors.AsType[*statusError](err); ok && (se.status == http.StatusUnauthorized || se.status == http.StatusNotFound) {
+		if operator {
 			log = s.log.Error
 		}
 		log("sweep failed", "source", w.source, "error", err)
 		if w.err == nil {
+			w.failingSince = now
+		}
+		if !w.alerted && (operator || now.Sub(w.failingSince) >= alertAfter) {
 			desc := err.Error()
 			if se, ok := errors.AsType[*statusError](err); ok && se.status == http.StatusNotFound {
 				desc = "GitHub API status 404. Check the organization and webhook ID, that the token belongs to an org owner with Webhooks read access, and whether an OAuth app created the webhook. See the README Sweeps section."
 			}
 			s.alert("Sweep of "+w.source+" failed", desc)
+			w.alerted = true
 		}
 	default:
 		w.last = now
-		if w.err != nil {
+		if w.alerted {
 			s.alert("Sweep of "+w.source+" works again", "")
 		}
+		w.alerted = false
 	}
 	w.err = err
 	return err
+}
+
+func needsOperator(err error) bool {
+	se, ok := errors.AsType[*statusError](err)
+	return ok && (se.status == http.StatusUnauthorized || se.status == http.StatusNotFound)
 }
 
 // sweepOnce stores each missed delivery of w that no Sweep handled before
