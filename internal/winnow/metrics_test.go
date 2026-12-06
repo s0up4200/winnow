@@ -196,7 +196,7 @@ func TestMetricsBackfillAndSweepAlertFailures(t *testing.T) {
 	h.missed("release", "release_published", day(10, 1, 12, 0), 502)
 	h.missed("star", "star_created", day(10, 1, 12, 1), 0)
 	h.missed("release", "release_published", day(10, 1, 12, 2), 502)
-	h.gh.fail[3] = http.StatusInternalServerError
+	h.gh.fail[3] = http.StatusUnauthorized
 	// The accepted release and the Sweep failure alert each fail at Discord.
 	// The excluded star does not send to the rest Sink.
 	h.script(reply{status: 400}, reply{status: 400})
